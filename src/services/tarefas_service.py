@@ -6,6 +6,8 @@ class TarefaService(SecaoService):
     titulo = "Tarefa"
     create_msg = "Descreva suas tarefas pendentes: "
     empty_msg = "Você ainda não preencheu suas tarefas. "
+    evento_criado = "tarefas geradas"
+    evento_editado = "tarefas atualizadas"
     
     @property
     @override
