@@ -107,6 +107,7 @@ class LlmClient:
             logger.error("Chamada ao LLM falhou | erro=%s | latencia=%.2fs", type(e).__name__, latencia)
             raise 
         except Exception:
+            latencia = time.perf_counter() - inicio
             logger.exception("Erro inesperado na chamada ao LLM | latencia=%.2fs", latencia)
             raise 
 
