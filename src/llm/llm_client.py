@@ -7,7 +7,7 @@ from dataclasses import asdict
 
 from src.exceptions import (
     UrlInvalidaError, CredencialInvalidaError, TimeoutLlmError,
-    ServicoIndisponivelError, FalhaComunicacaoError, RespostaInesperadaError
+    ServicoIndisponivelError, FalhaComunicacaoError, RespostaInesperadaError, AppError
     )
 from src.config import Config
 
@@ -102,10 +102,13 @@ class LlmClient:
             resp = self.enviar(message, system_instruction)
             self.verificar_status(resp=resp)
             resposta = self.prepara_resposta_usuario(resp)
-        except Exception as e:
+        except AppError as e:
             latencia = time.perf_counter() - inicio
             logger.error("Chamada ao LLM falhou | erro=%s | latencia=%.2fs", type(e).__name__, latencia)
-            raise
+            raise 
+        except Exception:
+            logger.exception("Erro inesperado na chamada ao LLM | latencia=%.2fs", latencia)
+            raise 
 
         latencia = time.perf_counter() - inicio
         logger.info(
