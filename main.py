@@ -12,6 +12,8 @@ def main():
     except AppError as e:
         mensagens.erro(f"Erro de configuração: {e}")
         return
+    except KeyboardInterrupt as e:
+        mensagens.aviso("Programa exitado com sucesso.")
     
     llm_client = LlmClient(config)
     
