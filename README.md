@@ -24,8 +24,21 @@ Os dados ficam em arquivos de texto locais na pasta `data/` (ignorada pelo Git, 
 
 ## Requisitos
 
-- Python **3.12+** (o código usa `typing.override`)
-- Uma chave da API do Gemini (gratuita no [Google AI Studio](https://aistudio.google.com/))
+- **Python 3.12 ou superior.** O código usa `typing.override`, que não existe no 3.11: com uma versão anterior, o programa falha ao iniciar com `ImportError: cannot import name 'override'`.
+- Uma chave da API do Gemini (gratuita no [Google AI Studio](https://aistudio.google.com/)).
+
+Versões usadas e validadas:
+
+| Componente | Versão | Uso |
+|---|---|---|
+| Python | 3.12 | linguagem |
+| `httpx` | 0.29.0 | requisições REST à API do Gemini |
+| `python-dotenv` | 1.2.4 | carregar a chave e a URL do `.env` |
+| `questionary` | 2.1.1 | menus e entradas interativas no terminal |
+| `PyYAML` | 6.0.4 | ler os parâmetros do `config.yaml` |
+| `pytest` | 9.2.0 | testes automatizados |
+
+O `requirements.txt` declara versões mínimas (`>=`); a tabela mostra as versões efetivamente instaladas na validação em ambiente limpo.
 
 ## Instalação
 
@@ -39,12 +52,13 @@ python -m venv .venv
 # Linux/macOS
 source .venv/bin/activate
 
+python --version          # confira: precisa ser 3.12 ou superior
 pip install -r requirements.txt
 ```
 
 ## Configuração do acesso ao LLM
 
-**Provedor escolhido:** Google Gemini API, acessada pela interface REST `generateContent` (não o LLM institucional). Eventuais custos são de responsabilidade do usuário; a cota gratuita do modelo Flash é suficiente para este projeto.
+**Provedor escolhido:** Google Gemini API, acessada pela interface REST `generateContent` (não o LLM institucional). Eventuais custos são de responsabilidade do usuário; a cota gratuita é suficiente para este projeto.
 
 1. Gere uma chave em [Google AI Studio](https://aistudio.google.com/) → **Get API key**.
 2. Copie o arquivo de exemplo e preencha a chave:
@@ -58,7 +72,7 @@ Copy-Item .env.example .env
 
 ```env
 GEMINI_API_KEY=sua-chave-aqui
-GEMINI_URL=https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent
+GEMINI_URL=https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent
 ```
 
 | Variável | Para que serve |
@@ -68,13 +82,41 @@ GEMINI_URL=https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-fl
 
 > ⚠️ O `.env` está no `.gitignore`. **Nunca** faça commit da sua chave. O `.env.example` contém apenas a URL e a chave em branco.
 
+## Parâmetros do modelo (`config.yaml`)
+
+Os parâmetros de geração e da requisição ficam em `config.yaml`, na raiz do projeto, e podem ser alterados **sem modificar o código**. Reinicie o programa depois de alterar.
+
+```yaml
+geracao:                 # enviado ao Gemini como generationConfig
+  temperature: 0.4       # 0 = respostas mais previsíveis; valores maiores = mais variadas
+  maxOutputTokens: 2048  # tamanho máximo da resposta
+  topP: 0.95             # diversidade do vocabulário
+
+requisicao:
+  timeout: 60            # segundos até desistir de esperar o modelo
+
+logs:
+  nivel: INFO            # DEBUG, INFO, WARNING, ERROR ou CRITICAL
+```
+
+| Situação | Comportamento |
+|---|---|
+| `config.yaml` não existe | usa os valores padrão acima |
+| Seção `logs` ausente | usa `INFO` |
+| Erro de sintaxe no YAML | `Erro de configuração: O config.yaml tem um erro de sintaxe.` |
+| Chave desconhecida (ex.: `temperatura`) | `Erro de configuração: Parâmetros não permitidos em 'geracao': temperatura` |
+| Valor não numérico (ex.: `temperature: alto`) | `Erro de configuração: 'geracao.temperature' deve ser um número.` |
+| Nível de log inválido | `Erro de configuração: 'logs.nivel' deve ser um destes: ...` |
+
+Nos casos de erro, o programa mostra a mensagem e encerra sem traceback, antes de abrir o menu.
+
 ## Execução
 
 ```bash
 python main.py
 ```
 
-Navegue com as setas e confirme com Enter. Ordem sugerida no primeiro uso: **Perfil → Criar**, **Tarefas → Criar**, **Plano do dia → Criar**. Para sair, escolha **Sair...** ou pressione Ctrl+C no menu principal.
+Navegue com as setas e confirme com Enter. Ordem sugerida no primeiro uso: **Perfil → Criar**, **Tarefas → Criar**, **Plano do dia → Criar**. Para sair, escolha **Sair...** ou pressione Ctrl+C.
 
 ## Exemplo de uso
 
@@ -112,10 +154,14 @@ O código segue uma arquitetura em camadas, para que cada responsabilidade fique
 
 ```
 TrendsIA-p0/
-├── main.py                          # ponto de entrada
+├── main.py                          # ponto de entrada: carrega config, logs e abre o menu
+├── config.yaml                      # parâmetros do modelo, da requisição e dos logs
 ├── src/
-│   ├── config.py                    # carregamento da configuração (.env)
-│   ├── ui/menus.py                  # captura da entrada e apresentação do resultado
+│   ├── config.py                    # carregamento e validação da configuração (.env + config.yaml)
+│   ├── logs.py                      # configuração dos logs em arquivo
+│   ├── ui/
+│   │   ├── menu.py                  # captura da entrada e apresentação do resultado
+│   │   └── mensagens.py             # mensagens coloridas de erro, aviso e sucesso
 │   ├── services/                    # regras de negócio e preparação da solicitação (prompts)
 │   │   ├── base_service.py
 │   │   ├── perfil_service.py
@@ -124,22 +170,24 @@ TrendsIA-p0/
 │   ├── llm/llm_client.py            # chamada ao modelo e tratamento da resposta
 │   ├── repositories/arquivo_repository.py   # leitura e gravação em data/
 │   └── exceptions/                  # erros previstos, com mensagens para o usuário
-├── scripts/simular_erros.py         # demonstração simulada dos erros
+├── tests/                           # testes automatizados (pytest)
+├── pytest.ini
 ├── .env.example
 ├── requirements.txt
-└── data/                            # criada automaticamente (não versionada)
+├── data/                            # criada automaticamente (não versionada)
+└── logs/                            # criada automaticamente (não versionada)
 ```
 
 | Responsabilidade | Onde fica |
 |---|---|
-| Captura da entrada | `src/ui/menus.py` (`pedir_texto`, `sub_menu`) |
+| Captura da entrada | `src/ui/menu.py` (`pedir_texto`, `sub_menu`) |
 | Carregamento da configuração | `src/config.py` |
 | Preparação da solicitação | `src/services/*` (prompts de cada seção) |
-| Chamada ao modelo | `src/llm/llm_client.py` (`_enviar`) |
-| Tratamento da resposta | `src/llm/llm_client.py` (`_verificar_status`, `_prepara_resposta_usuario`) |
-| Apresentação do resultado | `src/ui/menus.py` (`menu_secao`) |
+| Chamada ao modelo | `src/llm/llm_client.py` (`enviar`) |
+| Tratamento da resposta | `src/llm/llm_client.py` (`verificar_status`, `prepara_resposta_usuario`) |
+| Apresentação do resultado | `src/ui/menu.py` (`menu_secao`) e `src/ui/mensagens.py` |
 
-Os erros previstos herdam de `AppError` e são capturados em um único ponto (`menu_secao`): a mensagem é exibida e o programa **volta ao menu** em vez de encerrar com um traceback.
+O `LlmClient` é criado uma vez no `main.py`, com a configuração já carregada, e injetado nos services. Os erros previstos herdam de `AppError` e são capturados no menu: a mensagem é exibida e o programa **volta ao menu** em vez de encerrar com um traceback.
 
 ## Tratamento de erros
 
@@ -154,89 +202,92 @@ Os erros previstos herdam de `AppError` e são capturados em um único ponto (`m
 | Limite de uso (HTTP 429) | `ServicoIndisponivelError` | Limite de uso da API atingido. Aguarde um pouco e tente novamente. |
 | Serviço fora do ar (HTTP 5xx) | `ServicoIndisponivelError` | O serviço está indisponível no momento (503). Tente novamente. |
 | Sem internet / DNS | `FalhaComunicacaoError` | Não foi possível conectar ao serviço. Verifique sua internet. |
-| Timeout (60 s) | `TimeoutLlmError` | O modelo demorou demais para responder. Tente novamente. |
+| Timeout | `TimeoutLlmError` | O modelo demorou demais para responder. Tente novamente. |
 | Resposta vazia | `RespostaInesperadaError` | O modelo retornou uma resposta vazia. |
 | Resposta fora do formato | `RespostaInesperadaError` | O modelo retornou uma resposta em formato inesperado. |
 | Resposta que não é JSON | `RespostaInesperadaError` | O serviço retornou uma resposta ilegível. |
+| `config.yaml` inválido | `ConfigError` | (ver tabela da seção de parâmetros) |
 | Plano sem perfil/tarefas | `DadosIncompletosError` | Por favor, preencha seu perfil e suas tarefas antes de tentar criar um plano. |
 | Erro ao ler/gravar `data/` | `RepositorioError` | Não foi possível ler/salvar os dados (...). |
-| Ctrl+C durante uma operação | — | Operação cancelada. |
+| Ctrl+C durante uma operação | — | Operação cancelada |
 
 Nenhuma mensagem mostra a chave ou o corpo bruto da resposta da API.
 
-## Testes realizados
+## Logs
+
+A execução é registrada em `logs/app.log` (a pasta é criada automaticamente e está no `.gitignore`). O nível é definido em `config.yaml` → `logs.nivel`. Os logs vão só para o arquivo, para não poluir o menu.
+
+Exemplo real, gerado na validação em ambiente limpo com uma chave inválida:
+
+```
+2026-12-10 19:05:27,591 | INFO     | src.llm.llm_client | Chamada ao LLM iniciada | entrada=5 caracteres
+2026-12-10 19:05:27,896 | ERROR    | src.llm.llm_client | Chamada ao LLM falhou | erro=CredencialInvalidaError | latencia=0.31s
+```
+
+**O que é registrado:** início e fim de cada chamada ao LLM, tamanho da entrada e da resposta (em caracteres), status HTTP, latência, tipo do erro e eventos dos services (perfil gerado, plano atualizado, plano bloqueado por falta de dados).
+
+**O que nunca é registrado:** a chave da API, o conteúdo do perfil, das tarefas e do plano, o prompt enviado e o texto da resposta do modelo. Os logs internos da biblioteca `httpx` ficam no nível `WARNING`, para não duplicar as requisições.
+
+## Testes
+
+### Testes automatizados (sem chamar a API)
+
+```bash
+pytest -v
+```
+
+O teste `tests/test_llm_client.py` monta uma configuração falsa e substitui a chamada HTTP por uma resposta simulada do Gemini com **HTTP 400 "API key not valid"**. Ele verifica que:
+
+- o erro é convertido em `CredencialInvalidaError`, com mensagem amigável;
+- a chave usada no teste **não aparece** na mensagem de erro.
+
+Nenhuma requisição real é feita e nenhuma chave é necessária para rodá-lo.
+
+Saída:
+
+```
+platform linux -- Python 3.12.3, pytest-9.2.0, pluggy-1.7.0
+tests/test_llm_client.py::test_credencial_invalida_gera_erro_amigavel_sem_expor_chave PASSED [100%]
+============================== 1 passed in 0.05s ===============================
+```
 
 ### Testes reais (API do Gemini de verdade)
 
 | Cenário | Como reproduzir | Resultado |
 |---|---|---|
 | Fluxo normal | `.env` correto → Perfil, Tarefas e Plano → Criar | Plano gerado e salvo |
-| Credencial ausente | Deixe `GEMINI_API_KEY=` vazio no `.env` | `GEMINI_API_KEY não definida. Configure-a no arquivo .env.` |
+| Credencial ausente | Deixe `GEMINI_API_KEY=` vazio no `.env` | `Erro de configuração: GEMINI_API_KEY não definida. Configure-a no arquivo .env.` |
 | Credencial inválida | Use `GEMINI_API_KEY=chave-invalida-123` | `Chave de API inválida. Verifique a GEMINI_API_KEY no .env.` (a API respondeu HTTP 400 "API key not valid") |
-| Configuração ausente | Renomeie o `.env` | `GEMINI_URL não definida. Configure-a no arquivo .env.` |
-| Modelo inexistente | Troque o nome do modelo na `GEMINI_URL` por `modelo-que-nao-existe` | `Modelo não encontrado. Confira o nome do modelo na GEMINI_URL.` |
-| Sem internet | Desconecte a rede e gere um plano | `Não foi possível conectar ao serviço. Verifique sua internet.` |
+| Configuração ausente | Renomeie o `.env` | `Erro de configuração: GEMINI_URL não definida. Configure-a no arquivo .env.` |
+| `config.yaml` com chave errada | Troque `temperature` por `temperatura` | `Erro de configuração: Parâmetros não permitidos em 'geracao': temperatura` |
 | Entrada vazia | Pressione Enter sem digitar nada | `A entrada não pode ser vazia.` (nenhuma chamada é feita) |
 
-Em todos os casos o programa volta ao menu.
+## Validação em ambiente limpo
 
-### Testes simulados (sem chamar a API)
+**Data:** 10/12/2026. **Ambiente:** cópia nova do repositório (commit `47807d1`) em uma pasta vazia, ambiente virtual novo criado com Python 3.12.3, seguindo apenas este README.
 
-Timeout, indisponibilidade (5xx) e respostas malformadas são difíceis de provocar de propósito. Por isso, `scripts/simular_erros.py` substitui a chamada HTTP por respostas falsas e mostra a mensagem que o usuário veria. Ele não usa sua chave nem acessa a internet.
-
-```bash
-python -m scripts.simular_erros
-```
-
-Saída:
-
-```
-[OK]   Sucesso
-       -> resposta: 06:00 Acordar...
-[ERRO] Configuração ausente (sem GEMINI_URL)
-       -> UrlAusenteError: GEMINI_URL não definida. Configure-a no arquivo .env.
-[ERRO] Configuração inválida (URL sem protocolo)
-       -> UrlInvalidaError: GEMINI_URL inválida. Verifique-a no arquivo .env.
-[ERRO] Credencial ausente (sem GEMINI_API_KEY)
-       -> CredencialAusenteError: GEMINI_API_KEY não definida. Configure-a no arquivo .env.
-[ERRO] Credencial inválida (HTTP 400 'API key')
-       -> CredencialInvalidaError: Chave de API inválida. Verifique a GEMINI_API_KEY no .env.
-[ERRO] Limite de uso (HTTP 429)
-       -> ServicoIndisponivelError: Limite de uso da API atingido. Aguarde um pouco e tente novamente.
-[ERRO] Serviço indisponível (HTTP 503)
-       -> ServicoIndisponivelError: O serviço está indisponível no momento (503). Tente novamente.
-[ERRO] Serviço indisponível (HTTP 502 em HTML)
-       -> ServicoIndisponivelError: O serviço está indisponível no momento (502). Tente novamente.
-[ERRO] Falha de comunicação (sem internet)
-       -> FalhaComunicacaoError: Não foi possível conectar ao serviço. Verifique sua internet.
-[ERRO] Timeout
-       -> TimeoutLlmError: O modelo demorou demais para responder. Tente novamente.
-[ERRO] Resposta vazia
-       -> RespostaInesperadaError: O modelo retornou uma resposta vazia.
-[ERRO] Resposta em formato inesperado (sem candidates)
-       -> RespostaInesperadaError: O modelo retornou uma resposta em formato inesperado.
-[ERRO] Resposta ilegível (200 sem JSON)
-       -> RespostaInesperadaError: O serviço retornou uma resposta ilegível.
-```
-
-## Bibliotecas
-
-| Biblioteca | Uso |
+| Etapa | Resultado |
 |---|---|
-| `httpx` | requisições REST à API do Gemini |
-| `python-dotenv` | carregar a chave e a URL do `.env` |
-| `questionary` | menus e entradas interativas no terminal |
+| `python -m venv .venv` + `pip install -r requirements.txt` | ✅ instalou `httpx` 0.29.0, `python-dotenv` 1.2.4, `questionary` 2.1.1, `PyYAML` 6.0.4, `pytest` 9.2.0 |
+| `pytest -v` | ✅ `1 passed`, sem `.env` e sem acesso à API |
+| `cp .env.example .env` sem preencher a chave → `python main.py` | ✅ `Erro de configuração: GEMINI_API_KEY não definida...`, encerrou sem traceback |
+| Chave inválida, chamada real ao Gemini | ✅ `Chave de API inválida...`; o log registrou só o tipo do erro e a latência, sem a chave |
+| `config.yaml` com `temperatura` no lugar de `temperature` | ✅ `Erro de configuração: Parâmetros não permitidos em 'geracao': temperatura` |
+| Mesmo código com Python 3.11 | ❌ `ImportError: cannot import name 'override' from 'typing'` (esperado) |
 
-## Limitações conhecidas (a evoluir)
+**Problemas encontrados e correções:**
 
-Versão **intermediária** (`p0-intermediario`). Ainda não há:
+1. **`scripts/simular_erros.py` quebrado.** O script de demonstração do nível intermediário ainda chamava a função `chamar_llm` do módulo, que deixou de existir quando o cliente virou a classe `LlmClient` (`AttributeError: module 'src.llm.llm_client' has no attribute 'chamar_llm'`). **Correção:** o script foi removido, porque o teste automatizado com pytest o substitui.
+2. **`.pytest_cache/` não era ignorado.** Rodar `pytest` cria essa pasta, que seria incluída num `git add .`. **Correção:** adicionada ao `.gitignore`.
+3. **Python 3.11 não funciona.** O requisito de Python 3.12+ já estava documentado, mas o motivo e o erro exibido foram explicitados na seção de requisitos, com a instrução de conferir `python --version` antes de instalar.
 
-- testes automatizados com `pytest`;
-- parâmetros do modelo (temperatura, limite de tokens, timeout) configuráveis fora do código;
-- logs de execução;
-- validação em ambiente limpo documentada.
+O fluxo normal com uma chave válida (criar perfil, tarefas e plano pelo menu) foi validado pelo autor no próprio computador, com a sua chave.
 
-Esses pontos entram na versão `p0-avancado`.
+## Limitações conhecidas
+
+- O plano é gerado para um dia por vez; não há planejamento semanal.
+- Os dados ficam em arquivos de texto locais, sem histórico de versões.
+- O teste automatizado cobre o tratamento de credencial inválida; os demais erros foram verificados por testes reais e na validação em ambiente limpo.
 
 ## Próximos passos (fora do escopo do P0)
 
@@ -246,4 +297,4 @@ Esses pontos entram na versão `p0-avancado`.
 
 ## Uso de IA no desenvolvimento
 
-Usei o Claude para discutir o escopo, sugerir a arquitetura em camadas e revisar o código. Também com ele, escrevi o script de simulação de erros (`scripts/simular_erros.py`) e a documentação dos testes. A implementação da aplicação foi feita por mim.
+Usei o Claude ao longo do projeto para discutir o escopo, sugerir a arquitetura em camadas e revisar o código a cada etapa. Também com ele, desenvolvi o script de simulação de erros do nível intermediário, a configuração de logs, o modelo do teste automatizado, este README e a validação em ambiente limpo. A implementação principal da aplicação (menu, services, cliente do LLM, configuração e tratamento de erros) foi feita por mim.

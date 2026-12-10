@@ -1,3 +1,4 @@
+import logging
 from typing import override
 
 from src.services.base_service import SecaoService
@@ -5,13 +6,18 @@ from src.services.perfil_service import PerfilService
 from src.services.tarefas_service import TarefaService
 from src.exceptions import DadosIncompletosError
 
+logger = logging.getLogger(__name__)
+
 class PlanoService(SecaoService):
     nome = "plano"
     titulo = "Plano"
     empty_msg = "Você ainda não possui um plano"
     use_create_msg = False
+    evento_criado = "plano gerado"
+    evento_editado = "plano atualizado"
     
-    def __init__(self, perfil: PerfilService, tarefa: TarefaService):
+    def __init__(self, llm_client, perfil: PerfilService, tarefa: TarefaService):
+        super().__init__(llm_client)
         self.perfil = perfil
         self.tarefa = tarefa
     
@@ -21,6 +27,8 @@ class PlanoService(SecaoService):
         tarefas = self.tarefa.obter()
         
         if not perfil or not tarefas:
+            faltando = [nome for nome, valor in (("perfil", perfil), ("tarefas", tarefas)) if not valor]
+            logger.warning("plano bloqueado: dados incompletos | faltando=%s", ", ".join(faltando))
             raise DadosIncompletosError("Por favor, preencha seu perfil e suas tarefas antes de tentar criar um plano.")
         
         pedido: str = (

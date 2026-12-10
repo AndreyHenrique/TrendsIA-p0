@@ -1,0 +1,13 @@
+# Parâmetros enviados ao Gemini (generationConfig). Reinicie o programa após alterar.
+geracao:
+  temperature: 0.4       # 0 = respostas mais previsíveis; valores maiores = mais variadas
+  maxOutputTokens: 2048  # tamanho máximo da resposta
+  topP: 0.95             # diversidade do vocabulário
+
+# Parâmetros da requisição HTTP
+requisicao:
+  timeout: 60            # segundos até desistir de esperar o modelo
+
+# Logs gravados em logs/app.log
+logs:
+  nivel: INFO            # DEBUG, INFO, WARNING, ERROR ou CRITICAL

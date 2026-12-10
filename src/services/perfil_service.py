@@ -6,6 +6,8 @@ class PerfilService(SecaoService):
     titulo = "Perfil"
     create_msg = "Descreva seus hábitos diários e preferências pessoais: "
     empty_msg = "Seu perfil ainda não foi criado. "
+    evento_criado = "perfil gerado"
+    evento_editado = "perfil atualizado"
     
     @property
     @override
