@@ -4,6 +4,7 @@ from abc import ABC, abstractmethod
 from src.repositories.arquivo_repository import carregar, salvar
 from src.llm.llm_client import LlmClient
 
+logger = logging.getLogger(__name__)
 
 class SecaoService(ABC):
     nome: str  # nome do arquivo no repositório: "perfil", "tarefas", "plano"
@@ -38,13 +39,13 @@ class SecaoService(ABC):
     # Cria conteúdo para o serviço
     def criar(self, entrada: str = "") -> str:
         resposta = self._gerar(entrada, self.prompt_criar)
-        logging.getLogger(type(self).__module__).info(self.evento_criado)
+        logger.info(self.evento_criado)
         return resposta
 
     # Edita o conteúdo para o serviço
     def editar(self, pedido: str) -> str:
         resposta = self._gerar(pedido, self.prompt_editar)
-        logging.getLogger(type(self).__module__).info(self.evento_editado)
+        logger.info(self.evento_editado)
         return resposta
     
     # Gera o conteúdo com a IA
