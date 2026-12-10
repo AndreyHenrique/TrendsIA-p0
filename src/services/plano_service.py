@@ -11,7 +11,8 @@ class PlanoService(SecaoService):
     empty_msg = "Você ainda não possui um plano"
     use_create_msg = False
     
-    def __init__(self, perfil: PerfilService, tarefa: TarefaService):
+    def __init__(self, llm_client, perfil: PerfilService, tarefa: TarefaService):
+        super().__init__(llm_client)
         self.perfil = perfil
         self.tarefa = tarefa
     

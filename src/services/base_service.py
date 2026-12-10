@@ -1,7 +1,7 @@
 # src/services/base_service.py
 from abc import ABC, abstractmethod
-from src.llm.llm_client import chamar_llm
 from src.repositories.arquivo_repository import carregar, salvar
+from src.llm.llm_client import LlmClient
 
 class SecaoService(ABC):
     nome: str  # nome do arquivo no repositório: "perfil", "tarefas", "plano"
@@ -10,7 +10,11 @@ class SecaoService(ABC):
     create_msg: str
     use_create_msg: bool = True
     update_msg: str = "Digite o que você gostaria de modificar:"
-    data: str = None
+    data: str
+    
+    def __init__(self, llm_client: LlmClient):
+        self.llm = llm_client
+        self.data = None
     
     @property
     @abstractmethod
@@ -37,7 +41,7 @@ class SecaoService(ABC):
     
     # Gera o conteúdo com a IA
     def _gerar(self, mensagem: str, prompt: str) -> str:
-        resposta = chamar_llm(message=mensagem, system_instruction=prompt)
+        resposta = self.llm.chamar_llm(message=mensagem, system_instruction=prompt)
         salvar(self.nome, resposta)
         self.data = resposta
         return resposta
