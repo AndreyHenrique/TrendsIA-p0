@@ -7,3 +7,7 @@ geracao:
 # Parâmetros da requisição HTTP
 requisicao:
   timeout: 60            # segundos até desistir de esperar o modelo
+
+# Logs gravados em logs/app.log
+logs:
+  nivel: INFO            # DEBUG, INFO, WARNING, ERROR ou CRITICAL

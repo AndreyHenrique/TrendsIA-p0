@@ -19,11 +19,18 @@ class Requisicao:
     timeout: float = 60
 
 @dataclass(frozen=True)
+class Logs:
+    nivel: str = "INFO"
+
+NIVEIS_LOG = {"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"}
+
+@dataclass(frozen=True)
 class Config:
     url: str 
     api_key: str
     geracao: Geracao
     requisicao: Requisicao
+    logs: Logs
     
     
 def _carregar_env():
@@ -39,11 +46,11 @@ def _carregar_env():
     
     return base_url, api_key
 
-def _carregar_yaml() -> Tuple[Geracao, Requisicao]:
+def _carregar_yaml() -> Tuple[Geracao, Requisicao, Logs]:
     caminho = Path(__file__).resolve().parents[1] / "config.yaml"
     if not caminho.exists():
         # Instância classes com dados padronizados
-        return Geracao(), Requisicao()
+        return Geracao(), Requisicao(), Logs()
     
     try:
         dados = yaml.safe_load(caminho.read_text(encoding="utf-8")) or {}
@@ -60,7 +67,27 @@ def _carregar_yaml() -> Tuple[Geracao, Requisicao]:
     except TypeError as e:
         raise ConfigError("Parâmetros Inválidos no config.yaml.") from e
     
-    return geracao, requisicao
+    logs = _carregar_logs(dados.get("logs"))
+    
+    return geracao, requisicao, logs
+    
+
+def _carregar_logs(secao) -> Logs:
+    # A seção 'logs' é opcional: ausente, usa o nível padrão.
+    if secao is None:
+        return Logs()
+    if not isinstance(secao, dict):
+        raise ConfigError("A seção 'logs' do config.yaml deve conter a chave 'nivel'.")
+    
+    extras = set(secao) - {"nivel"}
+    if extras:
+        raise ConfigError(f"Parâmetros não permitidos em 'logs': {', '.join(extras)}")
+    
+    nivel = secao.get("nivel", Logs.nivel)
+    if not isinstance(nivel, str) or nivel.upper() not in NIVEIS_LOG:
+        raise ConfigError(f"'logs.nivel' deve ser um destes: {', '.join(sorted(NIVEIS_LOG))}.")
+    
+    return Logs(nivel=nivel.upper())
     
 
 def _valida_yaml(dados):
@@ -88,11 +115,12 @@ def _valida_yaml(dados):
 
 def carregar_config():
     url, chave = _carregar_env()
-    data_geracao, data_requisicao = _carregar_yaml()
+    data_geracao, data_requisicao, data_logs = _carregar_yaml()
     
     return Config(
         url=url, 
         api_key=chave,
         geracao=data_geracao,
-        requisicao=data_requisicao
+        requisicao=data_requisicao,
+        logs=data_logs
     )

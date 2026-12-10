@@ -3,10 +3,12 @@ from src.exceptions import AppError
 from src.llm.llm_client import LlmClient
 from src.ui import mensagens
 from src.ui.menu import Menu
+from src.logs import configurar_logs
 
 def main():
     try:
         config = carregar_config()
+        configurar_logs(config.logs.nivel)
     except AppError as e:
         mensagens.erro(f"Erro de configuração: {e}")
         return
