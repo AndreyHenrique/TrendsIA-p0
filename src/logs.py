@@ -21,3 +21,6 @@ def configurar_logs(nivel: str) -> None:
         h.close()
     raiz.addHandler(handler)
     raiz.setLevel(nivel)
+    
+    # Filtra os logs de httpx para evitar duplicação
+    logging.getLogger("httpx").setLevel(logging.WARNING)
