@@ -1,3 +1,6 @@
+import logging
+import time
+
 import httpx 
 
 from dataclasses import asdict
@@ -7,6 +10,8 @@ from src.exceptions import (
     ServicoIndisponivelError, FalhaComunicacaoError, RespostaInesperadaError
     )
 from src.config import Config
+
+logger = logging.getLogger(__name__)
 
 class LlmClient:
     
@@ -90,11 +95,21 @@ class LlmClient:
         return resposta
 
     def chamar_llm(self, message: str, system_instruction: str = ""):
-        
-        
-        resp = self.enviar(message, system_instruction)  
-            
-        self.verificar_status(resp=resp)
-        
-        return self.prepara_resposta_usuario(resp)
-    
+        logger.info("Chamada ao LLM iniciada | entrada=%d caracteres", len(message))
+        inicio = time.perf_counter()
+
+        try:
+            resp = self.enviar(message, system_instruction)
+            self.verificar_status(resp=resp)
+            resposta = self.prepara_resposta_usuario(resp)
+        except Exception as e:
+            latencia = time.perf_counter() - inicio
+            logger.error("Chamada ao LLM falhou | erro=%s | latencia=%.2fs", type(e).__name__, latencia)
+            raise
+
+        latencia = time.perf_counter() - inicio
+        logger.info(
+            "Chamada ao LLM concluída | status=%d | resposta=%d caracteres | latencia=%.2fs",
+            resp.status_code, len(resposta), latencia,
+        )
+        return resposta
