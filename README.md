@@ -6,9 +6,24 @@ Projeto P0 do curso ("Primeiro fluxo com LLM"). A aplicação usa a API do **Goo
 
 É também o primeiro módulo de um assistente pessoal maior (um "Jarvis"), que será evoluído nos próximos projetos.
 
+🎥 **Vídeo de demonstração (4:42):** [https://youtu.be/CY11DUuE5_A](https://youtu.be/CY11DUuE5_A)
+
+📄 **Relatório de execução:** [RELATORIO_EXECUCAO.md](RELATORIO_EXECUCAO.md)
+
+## Para quem é
+
+Para mim, em primeiro lugar: concilio estudos, trabalho e projetos pessoais, e todo dia preciso decidir em que ordem fazer as coisas sem abrir mão dos hábitos que me mantêm bem. Serve também para qualquer pessoa com muitas frentes paralelas (estudantes que trabalham, profissionais com projetos pessoais) que prefere descrever o dia em texto livre a preencher uma agenda campo por campo.
+
 ## Por que um LLM?
 
 As tarefas e preferências chegam em linguagem natural ("academia de manhã", "revisar o artigo até sexta", "ler antes de dormir"). Encaixar isso numa rotina exige interpretar texto ambíguo e equilibrar preferências subjetivas, algo que regras fixas fazem mal e um modelo de linguagem faz bem.
+
+## Como funciona
+
+1. A pessoa descreve seus hábitos e preferências (**Perfil**) e suas pendências (**Tarefas**) em texto livre.
+2. Para cada descrição, a aplicação monta uma solicitação com instruções (prompt) e envia à API REST do Gemini, que devolve um resumo organizado. O resultado é salvo localmente em `data/`.
+3. Em **Plano do dia**, a aplicação junta perfil e tarefas numa única solicitação e o Gemini devolve uma rotina do dia, que também pode ser ajustada com novos pedidos em texto livre.
+4. Erros de configuração, de rede ou da API são convertidos em mensagens compreensíveis, e o programa volta ao menu.
 
 ## Funcionalidades
 
@@ -283,11 +298,23 @@ tests/test_llm_client.py::test_credencial_invalida_gera_erro_amigavel_sem_expor_
 
 O fluxo normal com uma chave válida (criar perfil, tarefas e plano pelo menu) foi validado pelo autor no próprio computador, com a sua chave.
 
+## Escopo e limites do projeto
+
+Este é um projeto pequeno, de propósito. Fazem parte dele: aplicação em Python executada localmente no terminal, uma única integração com um LLM (Gemini), entrada e saída em texto, tratamento de erros, logs, testes e documentação.
+
+Ficam **fora** do escopo: interface gráfica ou web, banco de dados (os dados ficam em arquivos de texto), autenticação de usuários, integração com outras ferramentas (Notion, Google Calendar), agentes que agem sozinhos, comparação entre modelos e implantação em nuvem. O LLM apenas interpreta e gera texto; quem decide o que salvar e quando chamar o modelo é o código.
+
 ## Limitações conhecidas
 
 - O plano é gerado para um dia por vez; não há planejamento semanal.
 - Os dados ficam em arquivos de texto locais, sem histórico de versões.
 - O teste automatizado cobre o tratamento de credencial inválida; os demais erros foram verificados por testes reais e na validação em ambiente limpo.
+
+## Vídeo de demonstração
+
+[https://youtu.be/CY11DUuE5_A](https://youtu.be/CY11DUuE5_A) (não listado, com legendas revisadas)
+
+Em menos de 5 minutos, o vídeo mostra: o problema e o público, a organização do repositório, a execução normal (criação de tarefas, perfil e plano do dia), a validação de entrada vazia, o tratamento de credencial inválida com chamada real à API e o log sem a chave, a decisão de chamar a API REST diretamente com `httpx`, o teste automatizado com pytest e a reflexão sobre limitações e uso de IA.
 
 ## Próximos passos (fora do escopo do P0)
 
@@ -297,4 +324,4 @@ O fluxo normal com uma chave válida (criar perfil, tarefas e plano pelo menu) f
 
 ## Uso de IA no desenvolvimento
 
-Usei o Claude ao longo do projeto para discutir o escopo, sugerir a arquitetura em camadas e revisar o código a cada etapa. Também com ele, desenvolvi o script de simulação de erros do nível intermediário, a configuração de logs, o modelo do teste automatizado, este README e a validação em ambiente limpo. A implementação principal da aplicação (menu, services, cliente do LLM, configuração e tratamento de erros) foi feita por mim.
+O detalhamento (ferramenta, tarefas, o que foi aproveitado, o que foi corrigido e como foi verificado) está no [RELATORIO_EXECUCAO.md](RELATORIO_EXECUCAO.md#uso-de-ia-no-desenvolvimento). Em resumo: usei o Claude ao longo do projeto para discutir o escopo, sugerir a arquitetura em camadas e revisar o código a cada etapa. Também com ele, desenvolvi o script de simulação de erros do nível intermediário, a configuração de logs, o modelo do teste automatizado, este README e a validação em ambiente limpo. A implementação principal da aplicação (menu, services, cliente do LLM, configuração e tratamento de erros) foi feita por mim.
