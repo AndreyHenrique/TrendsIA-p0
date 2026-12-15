@@ -251,19 +251,24 @@ Exemplo real, gerado na validação em ambiente limpo com uma chave inválida:
 pytest -v
 ```
 
-O teste `tests/test_llm_client.py` monta uma configuração falsa e substitui a chamada HTTP por uma resposta simulada do Gemini com **HTTP 400 "API key not valid"**. Ele verifica que:
+Os testes de `tests/test_llm_client.py` montam uma configuração falsa e substituem a chamada HTTP por uma resposta ou falha simulada. Eles verificam que:
 
-- o erro é convertido em `CredencialInvalidaError`, com mensagem amigável;
-- a chave usada no teste **não aparece** na mensagem de erro.
+| Teste | Situação simulada | Resultado verificado |
+|---|---|---|
+| `test_credencial_invalida_gera_erro_amigavel_sem_expor_chave` | Gemini responde **HTTP 400 "API key not valid"** | `CredencialInvalidaError`, com a chave **fora** da mensagem de erro |
+| `test_falha_de_rede_gera_erro_amigavel[sem_conexao]` | A conexão falha (`httpx.ConnectError`) | `FalhaComunicacaoError` ("Não foi possível conectar ao serviço…") |
+| `test_falha_de_rede_gera_erro_amigavel[timeout]` | O modelo não responde a tempo (`httpx.ReadTimeout`) | `TimeoutLlmError` ("O modelo demorou demais…") |
 
-Nenhuma requisição real é feita e nenhuma chave é necessária para rodá-lo.
+Nenhuma requisição real é feita e nenhuma chave é necessária para rodá-los.
 
 Saída:
 
 ```
 platform linux -- Python 3.12.3, pytest-9.2.0, pluggy-1.7.0
-tests/test_llm_client.py::test_credencial_invalida_gera_erro_amigavel_sem_expor_chave PASSED [100%]
-============================== 1 passed in 0.05s ===============================
+tests/test_llm_client.py::test_credencial_invalida_gera_erro_amigavel_sem_expor_chave PASSED [ 33%]
+tests/test_llm_client.py::test_falha_de_rede_gera_erro_amigavel[sem_conexao] PASSED [ 66%]
+tests/test_llm_client.py::test_falha_de_rede_gera_erro_amigavel[timeout] PASSED [100%]
+============================== 3 passed in 0.08s ===============================
 ```
 
 ### Testes reais (API do Gemini de verdade)
@@ -276,6 +281,7 @@ tests/test_llm_client.py::test_credencial_invalida_gera_erro_amigavel_sem_expor_
 | Configuração ausente | Renomeie o `.env` | `Erro de configuração: GEMINI_URL não definida. Configure-a no arquivo .env.` |
 | `config.yaml` com chave errada | Troque `temperature` por `temperatura` | `Erro de configuração: Parâmetros não permitidos em 'geracao': temperatura` |
 | Entrada vazia | Pressione Enter sem digitar nada | `A entrada não pode ser vazia.` (nenhuma chamada é feita) |
+| Falha de comunicação | Desligue o Wi-Fi e tente criar um perfil | `Não foi possível conectar ao serviço. Verifique sua internet.` (o programa volta ao menu) |
 
 ## Validação em ambiente limpo
 
@@ -308,7 +314,7 @@ Ficam **fora** do escopo: interface gráfica ou web, banco de dados (os dados fi
 
 - O plano é gerado para um dia por vez; não há planejamento semanal.
 - Os dados ficam em arquivos de texto locais, sem histórico de versões.
-- O teste automatizado cobre o tratamento de credencial inválida; os demais erros foram verificados por testes reais e na validação em ambiente limpo.
+- Os testes automatizados cobrem credencial inválida, falha de conexão e timeout. Os demais erros (limite de uso, serviço indisponível, resposta malformada, `config.yaml` inválido) foram verificados por testes reais, pela simulação do nível intermediário e na validação em ambiente limpo, mas não estão automatizados.
 
 ## Vídeo de demonstração
 
