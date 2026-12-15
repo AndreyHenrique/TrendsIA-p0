@@ -34,8 +34,11 @@
 | Credencial inválida (real) | `GEMINI_API_KEY=chave-invalida-123`, chamada à API | Erro amigável, chave fora da mensagem e do log | ✅ API respondeu HTTP 400; "Chave de API inválida…"; log só com o tipo do erro |
 | Configuração ausente (real) | `.env` renomeado | Mensagem clara | ✅ "GEMINI_URL não definida…" |
 | `config.yaml` inválido (real) | `temperatura` no lugar de `temperature` | Mensagem clara, sem iniciar o menu | ✅ "Parâmetros não permitidos em 'geracao': temperatura" |
-| Credencial inválida (automatizado) | `pytest`: resposta simulada HTTP 400 "API key not valid" | `CredencialInvalidaError` sem a chave na mensagem | ✅ `1 passed` |
-| Erros de rede e da API (simulados) | Timeout, 429, 503, 502 em HTML, sem conexão, resposta vazia, sem `candidates`, não-JSON | Exceção específica e mensagem amigável para cada caso | ✅ Todos os 13 cenários corretos (script de simulação do Intermediário) |
+| Falha de comunicação (real) | Wi-Fi desligado → Perfil → Criar | Mensagem compreensível e volta ao menu | ✅ "Não foi possível conectar ao serviço. Verifique sua internet." |
+| Credencial inválida (automatizado) | `pytest`: resposta simulada HTTP 400 "API key not valid" | `CredencialInvalidaError` sem a chave na mensagem | ✅ passou |
+| Falha de comunicação (automatizado) | `pytest`: `httpx.ConnectError` simulado | `FalhaComunicacaoError` | ✅ passou |
+| Timeout (automatizado) | `pytest`: `httpx.ReadTimeout` simulado | `TimeoutLlmError` | ✅ passou (`3 passed` no total) |
+| Erros de rede e da API (simulados) | Timeout, 429, 503, 502 em HTML, sem conexão, resposta vazia, sem `candidates`, não-JSON | Exceção específica e mensagem amigável para cada caso | ✅ Todos os 13 cenários corretos no script de simulação do Intermediário (tag `p0-intermediario`); rede e timeout seguem cobertos pelo pytest |
 | Ambiente limpo | Cópia nova, venv novo, Python 3.12, só o README | Instala, testes passam, erros tratados | ✅ Com 3 problemas encontrados e corrigidos (abaixo) |
 | Versão do Python | Mesmo código com Python 3.11 | Falha documentada | ✅ `ImportError` em `typing.override`; requisito de 3.12+ documentado |
 
@@ -53,7 +56,7 @@
 
 **3. Limitações que permanecem.**
 - *Saída não determinística:* o plano é texto livre gerado pelo modelo, então não há como verificar automaticamente se ele respeita todas as preferências. Permanece porque estruturar a saída (JSON validado) ampliaria o escopo do P0; está nos próximos passos.
-- *Cobertura de testes:* há um teste automatizado (credencial inválida). Os demais erros foram verificados por testes reais, pela simulação do Intermediário e na validação em ambiente limpo, mas não estão automatizados.
+- *Cobertura de testes:* três cenários são automatizados (credencial inválida, falha de conexão e timeout). Limite de uso, serviço indisponível, resposta malformada e `config.yaml` inválido foram verificados por testes reais, pela simulação do Intermediário e na validação em ambiente limpo, mas não estão automatizados.
 - *Python 3.12+:* o uso de `typing.override` impede rodar em versões anteriores. Foi mantido e documentado.
 
 ## Uso de IA no desenvolvimento
@@ -66,7 +69,7 @@
 | Sugerir organização do código | Arquitetura em camadas e separação das responsabilidades | Implementei com classes e uma classe base para as seções, além do que foi sugerido | Execução da aplicação a cada etapa |
 | Revisar o código antes de cada tag | Apontou bugs reais: estilo `fg-yellow` inválido que quebrava o Ctrl+C, 502 em HTML tratado como "resposta ilegível", fallback silencioso do YAML, erros de sintaxe e de import no `config.py` | Corrigi cada ponto no meu código | Reexecução da aplicação e testes simulados após cada correção |
 | Escrever o script de simulação de erros (Intermediário) | Script com 13 cenários sem chamar a API | Removido no Avançado, substituído pelo pytest | Execução do script e do pytest |
-| Desenhar os logs e o modelo de teste | Formato dos logs (só metadados) e teste de credencial inválida | Escolhi manter um único teste automatizado | `pytest -v` e inspeção do `logs/app.log` com chave falsa |
+| Desenhar os logs e o modelo de teste | Formato dos logs (só metadados) e teste de credencial inválida | Comecei com um teste (credencial inválida) e depois acrescentei os de falha de conexão e timeout, para cobrir as evidências exigidas | `pytest -v` e inspeção do `logs/app.log` com chave falsa |
 | Redigir README, descrições de PR e este relatório; executar a validação em ambiente limpo | Documentação e registro da validação | Revisei o conteúdo e completei o que depende de mim (vídeo, reflexão, teste com a minha chave) | Leitura e execução dos passos do README |
 
 ## Reflexão final
@@ -75,4 +78,4 @@
 
 **Competência mais desenvolvida:** C03 (integração com serviços externos por APIs REST), ao mapear cada resposta e falha da API do Gemini para um tratamento próprio, sem expor a chave.
 
-**Aspecto que ainda precisa ser aprimorado:** cobertura de testes automatizados. Hoje só um cenário é automatizado; o próximo passo é transformar os cenários de erro e a validação do `config.yaml` em testes, para que mudanças futuras não quebrem nada sem aviso.
+**Aspecto que ainda precisa ser aprimorado:** cobertura de testes automatizados. Hoje três cenários são automatizados; o próximo passo é transformar os demais cenários de erro e a validação do `config.yaml` em testes, para que mudanças futuras não quebrem nada sem aviso.
